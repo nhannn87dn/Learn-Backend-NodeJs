@@ -7,9 +7,12 @@ import staffsRouter from "./routes/v1/staffs.route";
 import brandsRouter from "./routes/v1/brands.route";
 import productsRouter from "./routes/v1/products.route";
 import authRouter from "./routes/v1/auth.route";
+import uploadRouter from "./routes/v1/upload.route";
+
 import { faker } from '@faker-js/faker';
 import { appMiddlewareExample } from "./middlewares/app.middleware";
 import cors from "cors";
+import path from "path";
 
 const app: Express = express();
 
@@ -17,6 +20,8 @@ const app: Express = express();
 //Parse JSON và URL-encoded data từ request body
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+//cấu hình static file serving cho thư mục public
+app.use(express.static(path.join(__dirname, '../public')));
 
 //cors
 app.use(cors())
@@ -51,7 +56,7 @@ app.use('/api/v1/staffs', staffsRouter);
 app.use('/api/v1/brands', brandsRouter);
 app.use('/api/v1/products', productsRouter);
 app.use('/api/v1/auth', authRouter);
-
+app.use('/api/v1/upload', uploadRouter);
 
 
 app.use((req: Request, res: Response, next) => {
