@@ -4,6 +4,7 @@ import ProductsPage from '@/app/products/page'
 // import UploadsPage from '@/app/uploads/page'
 import { lazy } from 'react'
 import { Navigate } from 'react-router-dom'
+import type { AuthRole } from '@/stores/use-auth-store'
 
 // Lazy load components for better performance
 const Landing = lazy(() => import('@/app/landing/page'))
@@ -48,6 +49,7 @@ export interface RouteConfig {
   element: React.ReactNode
   children?: RouteConfig[]
   protected?: boolean
+  roles?: readonly AuthRole[]
 }
 
 export const routes: RouteConfig[] = [
@@ -68,58 +70,59 @@ export const routes: RouteConfig[] = [
   {
     path: "/dashboard",
     element: <Dashboard />,
-    protected: false
+    protected: true
   },
   {
     path: "/dashboard-2",
     element: <Dashboard2 />,
-    protected: false
+    protected: true
   },
 
   // Application Routes
   {
     path: "/mail",
     element: <Mail />,
-    protected: false
+    protected: true
   },
   {
     path: "/tasks",
     element: <Tasks />,
-    protected: false
+    protected: true
   },
   {
     path: "/chat",
     element: <Chat />,
-    protected: false
+    protected: true
   },
   {
     path: "/calendar",
     element: <Calendar />,
-    protected: false
+    protected: true
   },
 
   // Content Pages
   {
     path: "/users",
     element: <Users />,
-    protected: false
+    protected: true
   },
 
   {
     path: "/categories",
     element: <CategoriesPage />,
-    protected: false
+    protected: true
   },
   {
     path: "/products",
     element: <ProductsPage />,
-    protected: false
+    protected: true,
+    roles: ['admin'],
   },
 
   {
     path: "/faqs",
     element: <FAQs />,
-    protected: false
+    protected: true
   },
   {
     path: "/pricing",
@@ -190,32 +193,32 @@ export const routes: RouteConfig[] = [
   {
     path: "/settings/user",
     element: <UserSettings />,
-    protected: false
+    protected: true
   },
   {
     path: "/settings/account",
     element: <AccountSettings />,
-    protected: false
+    protected: true
   },
   {
     path: "/settings/billing",
     element: <BillingSettings />,
-    protected: false
+    protected: true
   },
   {
     path: "/settings/appearance",
     element: <AppearanceSettings />,
-    protected: false
+    protected: true
   },
   {
     path: "/settings/notifications",
     element: <NotificationSettings />,
-    protected: false
+    protected: true
   },
   {
     path: "/settings/connections",
     element: <ConnectionSettings />,
-    protected: false
+    protected: true
   },
   
 

@@ -4,6 +4,9 @@
 GET {{baseUrl}}/api/v1/products
 
 
+### Lấy danh sách products theo category id
+GET {{baseUrl}}/api/v1/products/category/6b01629d3743930470d09466
+
 ### GET product by ID
 GET {{baseUrl}}/api/v1/products/6ac38766b274076f661b06c9
 

@@ -1,18 +1,21 @@
 import express, { Router } from "express";
 import staffsController from "../../controllers/staffs.controller";
-import { authenticateToken } from "../../middlewares/auth.middleware";
+import { authenticateToken, authorize } from "../../middlewares/auth.middleware";
 
 const router: Router = express.Router();
 
+// Quản lý nhân viên: chỉ admin
+router.use(authenticateToken, authorize('admin'));
+
 // GET /api/v1/staffs - get all staffs
-router.get("/", authenticateToken, staffsController.findAll);
+router.get("/", staffsController.findAll);
 // GET /api/v1/staffs/:id - get staff by ID
-router.get("/:id", authenticateToken, staffsController.findById);
+router.get("/:id", staffsController.findById);
 // POST /api/v1/staffs - create a new staff
-router.post("/", authenticateToken, staffsController.create);
+router.post("/", staffsController.create);
 // PUT /api/v1/staffs/:id - update a staff by ID
-router.put("/:id", authenticateToken, staffsController.updateById);
+router.put("/:id", staffsController.updateById);
 // DELETE /api/v1/staffs/:id - delete a staff by ID
-router.delete("/:id", authenticateToken, staffsController.deleteById);
+router.delete("/:id", staffsController.deleteById);
 
 export default router;

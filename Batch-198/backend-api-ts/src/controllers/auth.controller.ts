@@ -10,12 +10,23 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
     const tokens = await authService.login(email, password);
     // Trả về token cho client
     // res.status(200).json({ tokens });
-    sendJsonSuccess(res, tokens, { statusCode: 201, message: "Login successful" });
+    sendJsonSuccess(res, tokens, { statusCode: 200, message: "Login successful" });
   }
         catch (error) {
         // Nếu có lỗi, trả về lỗi cho client
         next(error);
     }
+}
+
+//refresh token
+const refresh = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { refreshToken } = req.body;
+    const tokens = await authService.refresh(refreshToken);
+    sendJsonSuccess(res, tokens, { statusCode: 200, message: "Token refreshed successfully" });
+  } catch (error) {
+    next(error);
+  }
 }
 
 //get Profile
@@ -36,5 +47,6 @@ const profile = async (req: Request, res: Response, next: NextFunction) => {
 
 export default {
   login,
+  refresh,
   profile
 };

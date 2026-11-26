@@ -15,8 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Form } from "@/components/ui/form"
-import { ENV } from "@/config/env"
-import { useAuthStore } from "@/stores/use-auth-store"
+import axiosClient from "@/lib/axiosClient"
+import { getErrorMessage } from "@/lib/get-error-message"
 import {
   ProductFormFields,
   productDefaultValues,
@@ -66,7 +66,6 @@ export function ProductEditDialog({
   onUpdated,
 }: ProductEditDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const accessToken = useAuthStore((state) => state.accessToken)
 
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -88,25 +87,16 @@ export function ProductEditDialog({
 
     setIsSubmitting(true)
     try {
-      const response = await fetch(`${ENV.API_URL}/v1/products/${product._id}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({ ...values, thumbnail: values.thumbnail || undefined }),
+      await axiosClient.put(`/v1/products/${product._id}`, {
+        ...values,
+        thumbnail: values.thumbnail || undefined,
       })
-
-      if (!response.ok) {
-        const body = await response.json().catch(() => null)
-        throw new Error(body?.message ?? "Unable to update product")
-      }
 
       toast.success("Product updated successfully")
       onOpenChange(false)
       onUpdated()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to update product")
+      toast.error(getErrorMessage(error, "Unable to update product"))
     } finally {
       setIsSubmitting(false)
     }

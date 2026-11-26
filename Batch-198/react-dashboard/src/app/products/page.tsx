@@ -9,13 +9,17 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table"
-import { ChevronLeft, ChevronRight, Eye, MoreHorizontal, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react"
-import { useSearchParams } from "react-router-dom"
+import { ChevronLeft, ChevronRight, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react"
 
 import { toast } from "sonner"
 
+import { RoleGuard } from "@/components/auth/RoleGuard"
+import axiosClient from "@/lib/axiosClient"
+import { getErrorMessage } from "@/lib/get-error-message"
+
 import { ProductCreateDialog } from "./components/product-create-dialog"
 import { ProductEditDialog } from "./components/product-edit-dialog"
+import { useFilterOptions, useProductsQuery, type Product } from "./hooks/use-products-query"
 
 import { BaseLayout } from "@/components/layouts/base-layout"
 import {
@@ -45,240 +49,75 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { ENV } from "@/config/env"
 
-type Product = {
-  _id: string
-  product_name: string
-  category: {
-    _id: string
-    category_name: string
-  }
-  brand?: {
-    _id: string
-    brand_name: string
-  } | null
-  description?: string
-  discount?: number
-  model_year?: number
-  price: number
-  stock: number
-  thumbnail: string
+const ALL = "all" // Radix Select không cho SelectItem có value rỗng
+
+/** Danh sách số trang rút gọn: 1 … 4 5 [6] 7 8 … 20 */
+function getPageItems(page: number, totalPages: number): (number | "ellipsis")[] {
+  const pages = new Set([1, totalPages, page - 1, page, page + 1])
+  const sorted = [...pages].filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b)
+  const items: (number | "ellipsis")[] = []
+  sorted.forEach((p, index) => {
+    if (index > 0 && p - sorted[index - 1] > 1) items.push("ellipsis")
+    items.push(p)
+  })
+  return items
 }
-
-type TProductResponse = {
-  data: Product[]
-  metadata: {
-    totalPages: number
-    page: number
-    limit: number
-    totalRecords: number
-  }
-}
-
-type FilterOption = {
-  _id: string
-  name: string
-}
-
-type RawFilterOption = {
-  _id: string
-  name?: string
-  category_name?: string
-  brand_name?: string
-}
-
-type OptionsResponse = {
-  data: RawFilterOption[]
-}
-
 
 const ProductsPage = () => {
   const [sorting, setSorting] = useState<SortingState>([])
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [productResponse, setProductResponse] = useState<TProductResponse | null>(null);
-  const [categoryOptions, setCategoryOptions] = useState<FilterOption[]>([])
-  const [brandOptions, setBrandOptions] = useState<FilterOption[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [refreshKey, setRefreshKey] = useState(0)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [productToEdit, setProductToEdit] = useState<Product | null>(null)
   const [productToDelete, setProductToDelete] = useState<Product | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  const page = Math.max(Number(searchParams.get("page")) || 1, 1)
-  const limit = Math.max(Number(searchParams.get("limit")) || 10, 1)
-  const searchQuery = searchParams.get("search") || ""
-  const categoryQuery = searchParams.get("category") || ""
-  const brandQuery = searchParams.get("brand") || ""
-  const totalPages = productResponse?.metadata.totalPages ?? 1
+  const {
+    products,
+    metadata,
+    page,
+    totalPages,
+    filters,
+    isLoading,
+    error,
+    goToPage,
+    setFilters,
+    resetFilters,
+    refresh,
+  } = useProductsQuery()
+  const { categoryOptions, brandOptions, error: optionsError } = useFilterOptions()
 
-  const [searchInput, setSearchInput] = useState(searchQuery)
-  const [categoryInput, setCategoryInput] = useState(categoryQuery)
-  const [brandInput, setBrandInput] = useState(brandQuery)
-
-  useEffect(() => {
-    setSearchInput(searchQuery)
-    setCategoryInput(categoryQuery)
-    setBrandInput(brandQuery)
-  }, [brandQuery, categoryQuery, searchQuery])
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    const fetchFilterOptions = async () => {
-      try {
-        const [categoriesResponse, brandsResponse] = await Promise.all([
-          fetch(`${ENV.API_URL}/v1/categories`, { signal: controller.signal }),
-          fetch(`${ENV.API_URL}/v1/brands`, { signal: controller.signal }),
-        ])
-
-        if (!categoriesResponse.ok || !brandsResponse.ok) {
-          throw new Error("Unable to load filter options")
-        }
-
-        const [categories, brands] = await Promise.all([
-          categoriesResponse.json() as Promise<OptionsResponse>,
-          brandsResponse.json() as Promise<OptionsResponse>,
-        ])
-
-        setCategoryOptions(categories.data.map((option) => ({
-          _id: option._id,
-          name: option.name ?? option.category_name ?? "",
-        })))
-        setBrandOptions(brands.data.map((option) => ({
-          _id: option._id,
-          name: option.name ?? option.brand_name ?? "",
-        })))
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === "AbortError")) {
-          setError(error instanceof Error ? error.message : "Unable to load filter options")
-        }
-      }
-    }
-
-    fetchFilterOptions()
-
-    return () => controller.abort()
-  }, [])
+  // Ô search giữ state cục bộ để gõ mượt, debounce rồi mới ghi lên URL
+  const [searchInput, setSearchInput] = useState(filters.search)
 
   useEffect(() => {
-    const controller = new AbortController()
+    setSearchInput(filters.search)
+  }, [filters.search])
 
-    const fetchProducts = async () => {
-      setIsLoading(true)
-      setError(null)
-
-      try {
-        const query = new URLSearchParams({
-          page: String(page),
-          limit: String(limit),
-        })
-
-        if (searchQuery) query.set("search", searchQuery)
-        if (categoryQuery) query.set("category", categoryQuery)
-        if (brandQuery) query.set("brand", brandQuery)
-
-        const response = await fetch(`${ENV.API_URL}/v1/products?${query.toString()}`, {
-          signal: controller.signal,
-        })
-
-        if (!response.ok) {
-          throw new Error("Unable to load products")
-        }
-
-        const data = await response.json()
-        setProductResponse(data.data);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
-          return
-        }
-
-        setError(error instanceof Error ? error.message : "Unable to load products")
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false)
-        }
-      }
-    };
-
-    fetchProducts();
-
-    return () => controller.abort()
-  }, [brandQuery, categoryQuery, limit, page, searchQuery, refreshKey]);
-
-  const goToPage = (nextPage: number) => {
-    const nextParams = new URLSearchParams(searchParams)
-    nextParams.set("page", String(nextPage))
-    nextParams.set("limit", String(limit))
-    setSearchParams(nextParams)
-  }
-
-  const handleSearch = () => {
-    const nextParams = new URLSearchParams(searchParams)
-
-    if (searchInput.trim()) {
-      nextParams.set("search", searchInput.trim())
-    } else {
-      nextParams.delete("search")
-    }
-
-    if (categoryInput) {
-      nextParams.set("category", categoryInput)
-    } else {
-      nextParams.delete("category")
-    }
-
-    if (brandInput) {
-      nextParams.set("brand", brandInput)
-    } else {
-      nextParams.delete("brand")
-    }
-
-    nextParams.set("page", "1")
-    nextParams.set("limit", String(limit))
-    setSearchParams(nextParams)
-  }
-
-  const resetFilters = () => {
-    setSearchInput("")
-    setCategoryInput("")
-    setBrandInput("")
-
-    const nextParams = new URLSearchParams(searchParams)
-    nextParams.delete("search")
-    nextParams.delete("category")
-    nextParams.delete("brand")
-    nextParams.set("page", "1")
-    nextParams.set("limit", String(limit))
-    setSearchParams(nextParams)
-  }
+  useEffect(() => {
+    const value = searchInput.trim()
+    if (value === filters.search) return
+    const timer = setTimeout(() => setFilters({ search: value }, { replace: true }), 400)
+    return () => clearTimeout(timer)
+  }, [searchInput, filters.search, setFilters])
 
   const handleDelete = async () => {
     if (!productToDelete) return
 
     setIsDeleting(true)
     try {
-      const response = await fetch(`${ENV.API_URL}/v1/products/${productToDelete._id}`, {
-        method: "DELETE",
-      })
-
-      if (!response.ok) {
-        throw new Error("Unable to delete product")
-      }
+      await axiosClient.delete(`/v1/products/${productToDelete._id}`)
 
       toast.success("Product deleted successfully")
       setProductToDelete(null)
 
       // Nếu xóa hết bản ghi của trang cuối thì lùi về trang trước, ngược lại làm tươi danh sách
-      if (productResponse?.data.length === 1 && page > 1) {
+      if (products.length === 1 && page > 1) {
         goToPage(page - 1)
       } else {
-        setRefreshKey((key) => key + 1)
+        refresh()
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to delete product")
+      toast.error(getErrorMessage(error, "Unable to delete product"))
     } finally {
       setIsDeleting(false)
     }
@@ -314,19 +153,23 @@ const ProductsPage = () => {
         cell: ({ row }) => (
           <div className="flex items-center gap-2 pr-4">
           
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 cursor-pointer"
-              onClick={() => setProductToEdit(row.original)}
-            >
-              <Pencil className="size-4" />
-              <span className="sr-only">Edit product</span>
-            </Button>
-             <Button onClick={() => setProductToDelete(row.original)} variant="ghost" size="icon" className="h-8 w-8 cursor-pointer">
-              <Trash2 className="size-4" />
-              <span className="sr-only">Delete product</span>
-            </Button>
+            <RoleGuard allowedRoles={["admin", "staff"]}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 cursor-pointer"
+                onClick={() => setProductToEdit(row.original)}
+              >
+                <Pencil className="size-4" />
+                <span className="sr-only">Edit product</span>
+              </Button>
+            </RoleGuard>
+            <RoleGuard allowedRoles={["admin"]}>
+              <Button onClick={() => setProductToDelete(row.original)} variant="ghost" size="icon" className="h-8 w-8 cursor-pointer">
+                <Trash2 className="size-4" />
+                <span className="sr-only">Delete product</span>
+              </Button>
+            </RoleGuard>
           </div>
         ),
       },
@@ -335,7 +178,7 @@ const ProductsPage = () => {
   )
 
   const table = useReactTable({
-    data: productResponse?.data || [],
+    data: products,
     columns,
     state: { sorting },
     onSortingChange: setSorting,
@@ -358,43 +201,43 @@ const ProductsPage = () => {
               />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Select value={categoryInput} onValueChange={setCategoryInput}>
+              <Select value={filters.category || ALL} onValueChange={(value) => setFilters({ category: value === ALL ? "" : value })}>
                 <SelectTrigger className="w-45">
                   <SelectValue placeholder="Tất cả danh mục" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={ALL}>Tất cả danh mục</SelectItem>
                   {categoryOptions.map((category) => (
                     <SelectItem key={category._id} value={category._id}>{category.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={brandInput} onValueChange={setBrandInput}>
+              <Select value={filters.brand || ALL} onValueChange={(value) => setFilters({ brand: value === ALL ? "" : value })}>
                 <SelectTrigger className="w-45">
                   <SelectValue placeholder="Tất cả thương hiệu" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={ALL}>Tất cả thương hiệu</SelectItem>
                   {brandOptions.map((brand) => (
                     <SelectItem key={brand._id} value={brand._id}>{brand.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Button onClick={handleSearch} disabled={isLoading}>
-                <Search className="size-4" />
-                Tìm kiếm
-              </Button>
-              <Button variant="outline" onClick={resetFilters} disabled={isLoading}>
+              <Button variant="outline" onClick={resetFilters}>
                 <RotateCcw className="size-4" />
                 Reset
               </Button>
-              <Button onClick={() => setIsCreateOpen(true)}>
-                <Plus className="size-4" />
-                Add product
-              </Button>
+              <RoleGuard allowedRoles={["admin", "staff"]}>
+                <Button onClick={() => setIsCreateOpen(true)}>
+                  <Plus className="size-4" />
+                  Add product
+                </Button>
+              </RoleGuard>
             </div>
           </div>
 
           <div className="overflow-hidden rounded-lg border bg-card">
-            {error && <p className="p-4 text-sm text-destructive">{error}</p>}
+            {(error ?? optionsError) && <p className="p-4 text-sm text-destructive">{error ?? optionsError}</p>}
             {isLoading && <p className="p-4 text-sm text-muted-foreground">Loading products...</p>}
             <Table>
               <TableHeader>
@@ -430,24 +273,29 @@ const ProductsPage = () => {
 
           <div id="pagination" className="flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Showing {productResponse?.data.length ?? 0} of {productResponse?.metadata.totalRecords ?? 0} products
+              Showing {products.length} of {metadata?.totalRecords ?? 0} products
             </span>
             <div className="flex items-center gap-2">
               <Button variant="outline" size="icon" onClick={() => goToPage(page - 1)} disabled={isLoading || page <= 1} aria-label="Previous page">
                 <ChevronLeft className="size-4" />
               </Button>
-              {Array.from({ length: totalPages }, (_, index) => index + 1).map((pageNumber) => (
-                <Button
-                  key={pageNumber}
-                  variant={pageNumber === page ? "default" : "outline"}
-                  size="icon"
-                  onClick={() => goToPage(pageNumber)}
-                  disabled={isLoading}
-                  aria-label={`Go to page ${pageNumber}`}
-                >
-                  {pageNumber}
-                </Button>
-              ))}
+              {getPageItems(page, totalPages).map((item, index) =>
+                item === "ellipsis" ? (
+                  <span key={`ellipsis-${index}`} className="px-1">…</span>
+                ) : (
+                  <Button
+                    key={item}
+                    variant={item === page ? "default" : "outline"}
+                    size="icon"
+                    onClick={() => goToPage(item)}
+                    disabled={isLoading}
+                    aria-label={`Go to page ${item}`}
+                    aria-current={item === page ? "page" : undefined}
+                  >
+                    {item}
+                  </Button>
+                ),
+              )}
               <Button variant="outline" size="icon" onClick={() => goToPage(page + 1)} disabled={isLoading || page >= totalPages} aria-label="Next page">
                 <ChevronRight className="size-4" />
               </Button>
@@ -462,7 +310,7 @@ const ProductsPage = () => {
         categoryOptions={categoryOptions}
         brandOptions={brandOptions}
         onCreated={() => {
-          if (page === 1) setRefreshKey((key) => key + 1)
+          if (page === 1) refresh()
           else goToPage(1)
         }}
       />
@@ -474,7 +322,7 @@ const ProductsPage = () => {
         }}
         categoryOptions={categoryOptions}
         brandOptions={brandOptions}
-        onUpdated={() => setRefreshKey((key) => key + 1)}
+        onUpdated={refresh}
       />
 
       <AlertDialog

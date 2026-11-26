@@ -15,7 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Form } from "@/components/ui/form"
-import { ENV } from "@/config/env"
+import axiosClient from "@/lib/axiosClient"
+import { getErrorMessage } from "@/lib/get-error-message"
 import {
   ProductFormFields,
   productDefaultValues,
@@ -62,23 +63,14 @@ export function ProductCreateDialog({
         thumbnail: values.thumbnail || undefined,
       }
 
-      const response = await fetch(`${ENV.API_URL}/v1/products`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })
-
-      if (!response.ok) {
-        const body = await response.json().catch(() => null)
-        throw new Error(body?.message ?? "Unable to create product")
-      }
+      await axiosClient.post("/v1/products", payload)
 
       toast.success("Product created successfully")
       form.reset(productDefaultValues)
       onOpenChange(false)
       onCreated()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to create product")
+      toast.error(getErrorMessage(error, "Unable to create product"))
     } finally {
       setIsSubmitting(false)
     }

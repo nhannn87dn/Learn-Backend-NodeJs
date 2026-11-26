@@ -2,6 +2,10 @@
 GET http://localhost:8000/api/v1/categories
 
 
+
+### Lấy danh sách categories
+GET http://localhost:8000/api/v1/categories/p/categories-tree
+
 ### Lấy chi tiết category theo id
 
 @categoryId = 6abf95a6008e1e9ab168bf84

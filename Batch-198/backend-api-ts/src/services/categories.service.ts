@@ -42,10 +42,19 @@ const deleteById = async (id: string) => {
     return category;
 }
 
+const getCategoriesTree = async () => {
+    const categories = await Category
+    .find()
+    .select('category_name slug');
+    
+    return categories;
+}
+
 export default {
     findAll,
     findById,
     create,
     updateById,
-    deleteById
+    deleteById,
+    getCategoriesTree
 }

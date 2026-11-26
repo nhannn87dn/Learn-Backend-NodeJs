@@ -52,10 +52,21 @@ export const deleteById = async (req: Request, res: Response, next: NextFunction
     }
 }
 
+const findAllByCategoryId = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { id } = req.params;
+        const products = await productsService.findAll({ ...req.query, category: id });
+        sendJsonSuccess(res, products);
+    } catch (error) {
+        next(error);
+    }
+}
+
 export default {
     findAll,
     findById,
     create,
     updateById,
-    deleteById
+    deleteById,
+    findAllByCategoryId
 }

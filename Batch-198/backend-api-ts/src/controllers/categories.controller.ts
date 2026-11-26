@@ -2,6 +2,15 @@ import {Request, Response, NextFunction} from "express";
 import categoriesService from "../services/categories.service";
 import { sendJsonSuccess, SUCCESS } from "../helpers/responseHandler";
 
+const getCategoriesTree = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const categoriesTree = await categoriesService.getCategoriesTree();
+        sendJsonSuccess(res, categoriesTree);
+    } catch (error) {
+        next(error);
+    }
+}
+
 export const findAll = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const categories = await categoriesService.findAll();
@@ -65,5 +74,6 @@ export default {
     findById,
     create,
     updateById,
-    deleteById
+    deleteById,
+    getCategoriesTree
 }

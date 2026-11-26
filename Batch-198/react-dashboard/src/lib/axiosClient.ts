@@ -162,6 +162,11 @@ axiosClient.interceptors.response.use(
                 .getState()
                 .setAccessToken(newAccessToken)
 
+            // BE cấp luôn refreshToken mới (rotation)
+            if (payload?.refreshToken) {
+                useAuthStore.getState().setRefreshToken(payload.refreshToken)
+            }
+
             /**
              * Attach new token to original request.
              */

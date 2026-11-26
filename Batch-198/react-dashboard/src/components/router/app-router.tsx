@@ -9,7 +9,7 @@ import ProtectedRoute from '@/components/auth/ProtectedRoute'
 function renderRoutes(routeConfigs: RouteConfig[]) {
   return routeConfigs.map((route, index) => {
     const routeElement = route.protected ? (
-      <ProtectedRoute>{route.element}</ProtectedRoute>
+      <ProtectedRoute roles={route.roles}>{route.element}</ProtectedRoute>
     ) : (
       route.element
     )

@@ -7,9 +7,10 @@ import {
   BellDot,
   CircleUser,
 } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 
 import { Logo } from "@/components/logo"
+import { useAuth } from "@/hooks/use-auth"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,12 +30,12 @@ import {
 
 export function NavUser() {
   const { isMobile } = useSidebar()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
 
- 
-  const user =  {
-    name: 'Admin',
-    email: 'admin@example.com',
-    avatar: 'https://github.com/shadcn.png'
+  const handleLogout = () => {
+    logout()
+    navigate("/auth/sign-in", { replace: true })
   }
 
   return (
@@ -100,10 +101,7 @@ export function NavUser() {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild className="cursor-pointer">
-              <div onClick={() => {
-                // Handle logout logic here
-                console.log("Logging out...")
-              }}>
+              <div onClick={handleLogout}>
                 <LogOut />
                 Log out
               </div>

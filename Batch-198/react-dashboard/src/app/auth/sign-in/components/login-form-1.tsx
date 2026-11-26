@@ -3,9 +3,10 @@
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import { z } from "zod"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/hooks/use-auth"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -37,6 +38,8 @@ export function LoginForm1({
   ...props
 }: React.ComponentProps<"div">) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const { login } = useAuth()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -53,9 +56,13 @@ export function LoginForm1({
     setIsSubmitting(true)
 
     try {
-      
-        navigate("/dashboard")
+      const result = await login(values.email, values.password)
 
+      if (result.success) {
+        navigate(location.state?.from?.pathname ?? "/dashboard", { replace: true })
+      } else {
+        setSubmitError(result.message ?? "Login failed")
+      }
     } finally {
       setIsSubmitting(false)
     }

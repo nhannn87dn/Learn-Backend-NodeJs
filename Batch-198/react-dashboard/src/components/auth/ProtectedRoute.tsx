@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react'
 import { useAuth } from '@/hooks/use-auth'
+import type { AuthRole } from '@/stores/use-auth-store'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 
 interface ProtectedRouteProps {
     children?: ReactNode
+    /** Nếu có: chỉ các role này mới được truy cập */
+    roles?: readonly AuthRole[]
 }
 
-const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
-    const { isAuthenticated } = useAuth()
+const ProtectedRoute = ({ children, roles }: ProtectedRouteProps) => {
+    const { isAuthenticated, hasRoles } = useAuth()
     const location = useLocation()
 
     /**
@@ -25,6 +28,14 @@ const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
                 state={{ from: location }}
             />
         )
+    }
+
+    /**
+     * Authenticated but role is not allowed
+     * -> redirect to forbidden page
+     */
+    if (roles && !hasRoles(roles)) {
+        return <Navigate to="/errors/forbidden" replace />
     }
 
     /**
