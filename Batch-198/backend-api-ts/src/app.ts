@@ -1,7 +1,7 @@
 import express, { Express, Request, Response, NextFunction } from "express";
 import createError from "http-errors";
-import studentsRouter from "./routes/v1/students.route";
-import studentsRouterV2 from "./routes/v2/students.route";
+// import studentsRouter from "./routes/v1/students.route";
+// import studentsRouterV2 from "./routes/v2/students.route";
 import categoriesRouter from "./routes/v1/categories.route";
 import staffsRouter from "./routes/v1/staffs.route";
 import brandsRouter from "./routes/v1/brands.route";
@@ -49,8 +49,8 @@ app.get("/test", (req: Request, res: Response) => {
 
 
 /* ==== THÊM CÁC ROUTE HERE ==== */
-app.use('/api/v1/students', studentsRouter);
-app.use('/api/v2/students', studentsRouterV2);
+// app.use('/api/v1/students', studentsRouter);
+// app.use('/api/v2/students', studentsRouterV2);
 app.use('/api/v1/categories', categoriesRouter);
 app.use('/api/v1/staffs', staffsRouter);
 app.use('/api/v1/brands', brandsRouter);
