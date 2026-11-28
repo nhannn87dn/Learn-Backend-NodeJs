@@ -1,6 +1,7 @@
 import Product from "../models/product.model";
 import { ProductCreateDTO } from "../types/product";
 import createError from "http-errors";
+import type { SortOrder } from "mongoose";
 
 interface QueryParams {
     page?: number;
@@ -33,8 +34,8 @@ const findAll = async (query: QueryParams) => {
     }
 
     //sắp xếp theo sortBy và order
-    const sortOrder = order === "asc" ? 1 : -1;
-    const sortOptions: { [key: string]: number } = {};
+    const sortOrder: SortOrder = order === "asc" ? 1 : -1;
+    const sortOptions: Record<string, SortOrder> = {};
     sortOptions[sortBy] = sortOrder;
 
     //SELECT * FROM products

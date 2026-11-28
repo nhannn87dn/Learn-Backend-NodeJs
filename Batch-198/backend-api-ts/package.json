@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build": "tsc",
     "dev": "tsx watch src/server.ts",
     "seed": "tsx src/database/seed.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
