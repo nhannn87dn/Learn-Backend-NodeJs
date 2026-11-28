@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "start": "node dist/server.js",
     "build": "tsc",
     "dev": "tsx watch src/server.ts",
     "seed": "tsx src/database/seed.ts",
